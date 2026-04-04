@@ -37,6 +37,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
   const [items, setItems] = useState<any[]>([]);
   const [selectedItems, setSelectedItems] = useState<any[]>([]);
   const [existingReservations, setExistingReservations] = useState<any[]>([]);
+  const [allReservations, setAllReservations] = useState<any[]>([]);
   const [markedDates, setMarkedDates] = useState<any>({});
   const [studentInfo, setStudentInfo] = useState({
     name: "",
@@ -50,6 +51,18 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
   const [endTime, setEndTime] = useState("17:00");
   const [startTimeVisible, setStartTimeVisible] = useState(false);
   const [endTimeVisible, setEndTimeVisible] = useState(false);
+  const [noEquipment, setNoEquipment] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+
+  const errors = {
+    date: !selectedDate,
+    name: !studentInfo.name.trim(),
+    studentId: !studentInfo.studentId.trim(),
+    email: !studentInfo.email.trim(),
+    section: !studentInfo.section.trim(),
+    yearLevel: !studentInfo.yearLevel.trim(),
+    items: !noEquipment && selectedItems.length === 0,
+  };
 
   const generateTimeSlots = () => {
     const slots = [];
@@ -66,6 +79,35 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
   const showDialog = () => setVisible(true);
   const hideDialog = () => setVisible(false);
 
+  const getAvailableStock = (item: any) => {
+    if (item.type !== "Equipment") return item.availableQuantity;
+
+    let baseIntact = item.availableQuantity;
+    allReservations.forEach((r) => {
+      const entry = r.items.find((i: any) => (i.item._id || i.item) === item._id);
+      if (entry) baseIntact += entry.quantity;
+    });
+
+    if (!selectedDate || !startTime || !endTime) {
+      return item.availableQuantity;
+    }
+
+    const targetStart = new Date(`${selectedDate}T${startTime}:00`);
+    const targetEnd = new Date(`${selectedDate}T${endTime}:00`);
+
+    let overlap = 0;
+    allReservations.forEach((r) => {
+      const rStart = new Date(r.startTime);
+      const rEnd = new Date(r.endTime);
+      if (rStart < targetEnd && rEnd > targetStart) {
+        const entry = r.items.find((i: any) => (i.item._id || i.item) === item._id);
+        if (entry) overlap += entry.quantity;
+      }
+    });
+
+    return Math.max(0, baseIntact - overlap);
+  };
+
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
@@ -75,6 +117,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
         ]);
 
         if (itemsRes.success) setItems(itemsRes.data);
+        if (reservationsRes.data) setAllReservations(reservationsRes.data);
 
         // Mark dates on calendar that have reservations
         const marks: any = {};
@@ -109,11 +152,23 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
     }
   }, [selectedDate]);
 
+  const toggleNoEquipment = () => {
+    if (!noEquipment) {
+      setSelectedItems([]);
+    }
+    setNoEquipment(!noEquipment);
+  };
+
   const toggleItem = (item: any) => {
     const exists = selectedItems.find((i) => i.item === item._id);
     if (exists) {
       setSelectedItems(selectedItems.filter((i) => i.item !== item._id));
     } else {
+      const max = getAvailableStock(item);
+      if (max === 0) {
+        Alert.alert("Out of Stock", "This item is not available for the selected time.");
+        return;
+      }
       setSelectedItems([
         ...selectedItems,
         {
@@ -123,6 +178,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
           unit: item.unit || "pcs",
         },
       ]);
+      setNoEquipment(false);
     }
   };
 
@@ -131,7 +187,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
       prev.map((i) => {
         if (i.item === itemId) {
           const itemData = items.find((it) => it._id === itemId);
-          const max = itemData?.availableQuantity || 99;
+          const max = itemData ? getAvailableStock(itemData) : 99;
           const nextQty = Math.max(1, Math.min(max, i.quantity + delta));
           return { ...i, quantity: nextQty };
         }
@@ -141,17 +197,22 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
   };
 
   const handleSubmit = async () => {
-    if (
-      !selectedDate ||
-      !studentInfo.name ||
-      !studentInfo.studentId ||
-      selectedItems.length === 0
-    ) {
+    if (Object.values(errors).some((v) => v)) {
+      setShowErrors(true);
       Alert.alert(
-        "Error",
-        "Please fill in all required fields and select at least one item.",
+        "Missing Information",
+        "Please fill in all required fields and select items (or select [N/A]).",
       );
       return;
+    }
+
+    for (const item of selectedItems) {
+      const itemData = items.find((it) => it._id === item.item);
+      const currentAvailable = itemData ? getAvailableStock(itemData) : 0;
+      if (item.quantity > currentAvailable) {
+        Alert.alert("Stock Issue", `Not enough availability for ${item.name} on the selected time slot. Please adjust quantities or choose a different time.`);
+        return;
+      }
     }
 
     setLoading(true);
@@ -215,6 +276,9 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
               selectedDayBackgroundColor: COLORS.primary,
             }}
           />
+          {showErrors && errors.date && (
+            <Text style={styles.errorText}>Please select a date</Text>
+          )}
 
           {selectedDate ? (
             <View style={styles.timeSection}>
@@ -257,14 +321,16 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
                     <View key={res._id} style={styles.scheduleItem}>
                       <Clock size={14} color={COLORS.textMuted} />
                       <Text style={styles.scheduleTime}>
-                        {new Date(res.startTime).toLocaleTimeString([], {
-                          hour: "2-digit",
+                        {new Date(res.startTime).toLocaleTimeString("en-GB", {
+                          hour: "numeric",
                           minute: "2-digit",
+                          hour12: false,
                         })}{" "}
                         -
-                        {new Date(res.endTime).toLocaleTimeString([], {
-                          hour: "2-digit",
+                        {new Date(res.endTime).toLocaleTimeString("en-GB", {
+                          hour: "numeric",
                           minute: "2-digit",
+                          hour12: false,
                         })}
                       </Text>
                     </View>
@@ -293,7 +359,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
             }
             mode="outlined"
             style={styles.input}
-            outlineColor={COLORS.border}
+            outlineColor={showErrors && errors.name ? "#e11d48" : COLORS.border}
             activeOutlineColor={COLORS.primary}
           />
           <TextInput
@@ -304,7 +370,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
             }
             mode="outlined"
             style={styles.input}
-            outlineColor={COLORS.border}
+            outlineColor={showErrors && errors.studentId ? "#e11d48" : COLORS.border}
             activeOutlineColor={COLORS.primary}
           />
           <TextInput
@@ -315,7 +381,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
             }
             mode="outlined"
             style={styles.input}
-            outlineColor={COLORS.border}
+            outlineColor={showErrors && errors.email ? "#e11d48" : COLORS.border}
             activeOutlineColor={COLORS.primary}
             keyboardType="email-address"
           />
@@ -328,7 +394,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
               }
               mode="outlined"
               style={[styles.input, { flex: 1, marginRight: 8 }]}
-              outlineColor={COLORS.border}
+              outlineColor={showErrors && errors.section ? "#e11d48" : COLORS.border}
               activeOutlineColor={COLORS.primary}
             />
             <TextInput
@@ -339,7 +405,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
               }
               mode="outlined"
               style={[styles.input, { flex: 1 }]}
-              outlineColor={COLORS.border}
+              outlineColor={showErrors && errors.yearLevel ? "#e11d48" : COLORS.border}
               activeOutlineColor={COLORS.primary}
             />
           </View>
@@ -356,6 +422,9 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
             outlineColor={COLORS.border}
             activeOutlineColor={COLORS.primary}
           />
+          {showErrors && (errors.name || errors.studentId || errors.email || errors.section || errors.yearLevel) && (
+            <Text style={styles.errorText}>Please fill all student information fields</Text>
+          )}
         </View>
 
         {/* 3. Item Selection */}
@@ -364,7 +433,15 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
             <Package size={20} color={COLORS.primary} />
             <Text style={styles.sectionTitle}>Select Equipment</Text>
           </View>
-          <TouchableOpacity style={styles.itemSelector} onPress={showDialog}>
+          <TouchableOpacity
+            style={[
+              styles.itemSelector,
+              showErrors && errors.items && !noEquipment && { borderColor: "#e11d48" },
+              noEquipment && { opacity: 0.6 }
+            ]}
+            onPress={showDialog}
+            disabled={noEquipment}
+          >
             <Text
               style={
                 selectedItems.length > 0
@@ -372,13 +449,31 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
                   : styles.placeholderText
               }
             >
-              {selectedItems.length > 0
+              {noEquipment
+                ? "[N/A] No Equipment"
+                : selectedItems.length > 0
                 ? `${selectedItems.length} items selected`
                 : "Tap to select items"}
             </Text>
           </TouchableOpacity>
 
-          {selectedItems.map((i) => (
+          <TouchableOpacity
+            style={styles.naOption}
+            onPress={toggleNoEquipment}
+          >
+            <Checkbox
+              status={noEquipment ? "checked" : "unchecked"}
+              onPress={toggleNoEquipment}
+              color={COLORS.primary}
+            />
+            <Text style={styles.naOptionText}>[N/A] Lab use only (No equipment needed)</Text>
+          </TouchableOpacity>
+
+          {showErrors && errors.items && (
+            <Text style={styles.errorText}>Please select equipment or [N/A]</Text>
+          )}
+
+          {!noEquipment && selectedItems.map((i) => (
             <View key={i.item} style={styles.selectedItemTag}>
               <Text style={styles.tagText}>
                 {i.name} ({i.quantity} {i.unit && i.unit !== "pcs" ? i.unit : ""})
@@ -406,20 +501,24 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
             <ScrollView>
               {items.map((item) => {
                 const selected = selectedItems.find((i) => i.item === item._id);
+                const currentAvailable = getAvailableStock(item);
                 return (
                   <View key={item._id} style={styles.dialogItemRow}>
                     <View style={{ flex: 1 }}>
                       <List.Item
                         title={item.name}
-                        description={`${item.category} • ${item.availableQuantity} ${item.unit || "pcs"} available`}
+                        description={`${item.category} • ${currentAvailable} ${item.unit || "pcs"} available`}
                         left={() => (
                           <Checkbox
                             status={selected ? "checked" : "unchecked"}
                             onPress={() => toggleItem(item)}
                             color={COLORS.primary}
+                            disabled={currentAvailable === 0 && !selected}
                           />
                         )}
-                        onPress={() => toggleItem(item)}
+                        onPress={() => {
+                          if (currentAvailable > 0 || selected) toggleItem(item);
+                        }}
                       />
                     </View>
                     {selected && (
@@ -746,6 +845,23 @@ const styles = StyleSheet.create({
   timePickerField: {
     flex: 1,
     marginHorizontal: 4,
+  },
+  errorText: {
+    color: "#e11d48",
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 8,
+    marginLeft: 4,
+  },
+  naOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 12,
+  },
+  naOptionText: {
+    fontSize: 14,
+    color: COLORS.secondary,
+    fontWeight: "500",
   },
   timeSelectBtn: {
     flexDirection: "row",

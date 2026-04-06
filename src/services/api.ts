@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { Platform } from 'react-native';
+import { Platform, Alert } from 'react-native';
 
 // Use host machine IP for Android emulator (10.0.2.2) or localhost for iOS/Web.
 // If testing on a physical device, replace 'localhost' with your machine's local IP.
@@ -13,6 +13,25 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+// Interceptor to show an alert to the user on timeout or network down
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
+      Alert.alert(
+        'Server is Waking Up',
+        'Fetching data took too long because the server is booting up. Please refresh again in a few seconds!'
+      );
+    } else if (!error.response) {
+      Alert.alert(
+        'Network Error',
+        'Cannot connect to the server. Please check your connection and try again.'
+      );
+    }
+    return Promise.reject(error);
+  }
+);
 
 
 // API Calls 

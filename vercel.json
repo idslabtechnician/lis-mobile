@@ -5,6 +5,5 @@
       "destination": "/"
     }
   ],
-  "outputDirectory": "dist",
-  "framework": "expo"
+  "outputDirectory": "dist"
 }

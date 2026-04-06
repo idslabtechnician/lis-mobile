@@ -1,8 +1,7 @@
-// src/theme/colors.ts
 export const COLORS = {
-  primary: "#a51d21", // Maroon
-  secondary: "#2d3436", // Dark Gray text
-  background: "#f8f9fa", // Light clean background
+  primary: "#a51d21", 
+  secondary: "#2d3436", 
+  background: "#f8f9fa", 
   white: "#ffffff",
   border: "#eeeeee",
   success: "#10b981",

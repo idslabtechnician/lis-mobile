@@ -1,49 +1,28 @@
 import axios from 'axios';
 import { Platform } from 'react-native';
 
-// For Android emulator it should be 10.0.2.2, for physical or iOS simulator it's localhost / computer IP
-// Change this IP to your computer's local IP network address if testing on a physical device
-const API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:5000/api' : 'http://localhost:5000/api';
+// Use host machine IP for Android emulator (10.0.2.2) or localhost for iOS/Web.
+// If testing on a physical device, replace 'localhost' with your machine's local IP.
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 
+  (Platform.OS === 'android' ? 'http://10.0.2.2:5000/api' : 'http://localhost:5000/api');
 
-// Create a configured axios instance
 const api = axios.create({
   baseURL: API_URL,
-  timeout: 15000, // 15 second timeout
+  timeout: 60000, 
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// ─── Interceptors ─────────────────────────────────────────────────────
-// Request interceptor — prepared for future auth token injection
-api.interceptors.request.use(
-  (config) => {
-    // When authentication is added to the mobile app:
-    // const token = await AsyncStorage.getItem('token');
-    // if (token) config.headers.Authorization = `Bearer ${token}`;
-    return config;
-  },
-  (error) => Promise.reject(error),
-);
 
-// Response interceptor — centralized error handling
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      // Handle auth expiry — redirect to login when auth is added
-      console.warn("Unauthorized request — token may be expired.");
-    }
-    return Promise.reject(error);
-  },
-);
+// API Calls 
 
 export const getInventoryItems = async () => {
   try {
     const res = await api.get('/inventory');
     return res.data;
   } catch (err: any) {
-    console.error("API Error - getInventoryItems:", err.response?.data || err.message);
+    console.error("Failed to fetch inventory:", err.response?.data || err.message);
     throw err;
   }
 };
@@ -53,7 +32,7 @@ export const createReservation = async (reservationData: any) => {
     const res = await api.post('/reservations', reservationData);
     return res.data;
   } catch (err: any) {
-    console.error("API Error - createReservation:", err.response?.data || err.message);
+    console.error("Failed to create reservation:", err.response?.data || err.message);
     throw err;
   }
 };
@@ -63,7 +42,7 @@ export const getAcceptedReservations = async () => {
     const res = await api.get('/reservations');
     return res.data;
   } catch (err: any) {
-    console.error("API Error - getAcceptedReservations:", err.response?.data || err.message);
+    console.error("Failed to fetch reservations:", err.response?.data || err.message);
     throw err;
   }
 };

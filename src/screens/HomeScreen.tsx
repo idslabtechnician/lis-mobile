@@ -12,31 +12,8 @@ import { COLORS, SPACING } from "../theme/colors";
 import { Calendar, Plus, ChevronRight, Bell, Beaker, ArrowRight, Info } from "lucide-react-native";
 import Logo from "../../assets/ids_logo.svg";
 
-// Type definition for the logo to handle both component and asset scenarios
-type SvgLogoType = React.FC<any> | { uri: string } | number;
 
 export default function HomeScreen({ navigation }: { navigation: any }) {
-  const renderLogo = () => {
-    const ActualLogo = Logo as any;
-    // Check if it's a valid React component (function or object with $$typeof)
-    if (typeof ActualLogo === 'function' || (typeof ActualLogo === 'object' && ActualLogo.$$typeof)) {
-      return (
-        <ActualLogo 
-          width={180} 
-          height={180} 
-          style={[styles.logoBackground, { opacity: 0.15 }]} 
-        />
-      );
-    }
-    // Fallback to Image if it's an asset object/number
-    return (
-      <Image 
-        source={ActualLogo} 
-        style={[styles.logoBackground, { opacity: 0.15 }]} 
-        resizeMode="contain"
-      />
-    );
-  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -45,7 +22,11 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
       <View style={styles.header}>
         <View style={styles.headerTitleContainer}>
           <View style={styles.logoWrapper}>
-            {renderLogo()}
+            <Logo 
+              width={180} 
+              height={180} 
+              style={[styles.logoBackground, { opacity: 0.15 }]} 
+            />
           </View>
           <View style={styles.titleWrapper}>
             <Text style={styles.welcomeText}>Hello Student!</Text>

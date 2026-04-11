@@ -47,12 +47,14 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
     yearLevel: "",
     purpose: "",
   });
-  const [startTime, setStartTime] = useState("08:00");
+  const [startTime, setStartTime] = useState("07:30");
   const [endTime, setEndTime] = useState("17:00");
   const [startTimeVisible, setStartTimeVisible] = useState(false);
   const [endTimeVisible, setEndTimeVisible] = useState(false);
   const [noEquipment, setNoEquipment] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+  const [fetchingItems, setFetchingItems] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
 
   const errors = {
     date: !selectedDate,
@@ -66,10 +68,13 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
 
   const generateTimeSlots = () => {
     const slots = [];
-    for (let h = 8; h <= 18; h++) {
+    // Start from 7:30 AM
+    slots.push("07:30");
+    // Generate from 8:00 AM to 5:00 PM (17:00)
+    for (let h = 8; h <= 17; h++) {
       const hour = h.toString().padStart(2, "0");
       slots.push(`${hour}:00`);
-      if (h < 18) slots.push(`${hour}:30`);
+      if (h < 17) slots.push(`${hour}:30`);
     }
     return slots;
   };
@@ -114,6 +119,8 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
 
   useEffect(() => {
     const fetchInitialData = async () => {
+      setFetchingItems(true);
+      setFetchError(false);
       try {
         const [itemsRes, reservationsRes] = await Promise.all([
           getInventoryItems(),
@@ -132,6 +139,9 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
         setMarkedDates(marks);
       } catch (err) {
         console.error("Failed to fetch initial data", err);
+        setFetchError(true);
+      } finally {
+        setFetchingItems(false);
       }
     };
     fetchInitialData();
@@ -161,6 +171,31 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
       setSelectedItems([]);
     }
     setNoEquipment(!noEquipment);
+  };
+
+  const handleRetry = async () => {
+    setFetchingItems(true);
+    setFetchError(false);
+    try {
+      const [itemsRes, reservationsRes] = await Promise.all([
+        getInventoryItems(),
+        getAcceptedReservations(),
+      ]);
+
+      if (itemsRes.success) setItems(itemsRes.data);
+      if (reservationsRes.data) setAllReservations(reservationsRes.data);
+
+      const marks: any = {};
+      reservationsRes.data.forEach((res: any) => {
+        const date = new Date(res.startTime).toISOString().split("T")[0];
+        marks[date] = { marked: true, dotColor: COLORS.primary };
+      });
+      setMarkedDates(marks);
+    } catch (err) {
+      setFetchError(true);
+    } finally {
+      setFetchingItems(false);
+    }
   };
 
   const toggleItem = (item: any) => {
@@ -529,49 +564,96 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
           <Dialog.Title>Available Equipment</Dialog.Title>
           <Dialog.ScrollArea style={{ height: 300 }}>
             <ScrollView>
-              {items.map((item) => {
-                const selected = selectedItems.find((i) => i.item === item._id);
-                const currentAvailable = getAvailableStock(item);
-                return (
-                  <View key={item._id} style={styles.dialogItemRow}>
-                    <View style={{ flex: 1 }}>
-                      <List.Item
-                        title={item.name}
-                        description={`${item.category} • ${currentAvailable} ${item.unit || "pcs"} available`}
-                        left={() => (
-                          <Checkbox
-                            status={selected ? "checked" : "unchecked"}
-                            onPress={() => toggleItem(item)}
-                            color={COLORS.primary}
-                            disabled={currentAvailable === 0 && !selected}
-                          />
-                        )}
-                        onPress={() => {
-                          if (currentAvailable > 0 || selected)
-                            toggleItem(item);
-                        }}
-                      />
-                    </View>
-                    {selected && (
-                      <View style={styles.quantityContainer}>
-                        <TouchableOpacity
-                          onPress={() => updateQuantity(item._id, -1)}
-                          style={styles.qtyBtn}
-                        >
-                          <Text style={styles.qtyBtnText}>-</Text>
-                        </TouchableOpacity>
-                        <Text style={styles.qtyValue}>{selected.quantity}</Text>
-                        <TouchableOpacity
-                          onPress={() => updateQuantity(item._id, 1)}
-                          style={styles.qtyBtn}
-                        >
-                          <Text style={styles.qtyBtnText}>+</Text>
-                        </TouchableOpacity>
+              {fetchingItems ? (
+                <View style={{ padding: 40, alignItems: "center" }}>
+                  <ActivityIndicator size="large" color={COLORS.primary} />
+                  <Text
+                    style={{
+                      marginTop: 10,
+                      color: COLORS.textMuted,
+                      fontSize: 14,
+                    }}
+                  >
+                    Fetching equipment...
+                  </Text>
+                </View>
+              ) : fetchError ? (
+                <View style={{ padding: 40, alignItems: "center" }}>
+                  <Package size={32} color={COLORS.textMuted} />
+                  <Text
+                    style={{
+                      marginTop: 10,
+                      color: COLORS.primary,
+                      fontSize: 14,
+                      textAlign: "center",
+                    }}
+                  >
+                    Failed to load equipment.
+                  </Text>
+                  <Button
+                    mode="outlined"
+                    onPress={handleRetry}
+                    style={{ marginTop: 12 }}
+                    textColor={COLORS.primary}
+                  >
+                    Retry
+                  </Button>
+                </View>
+              ) : items.length === 0 ? (
+                <View style={{ padding: 40, alignItems: "center" }}>
+                  <Text style={{ color: COLORS.textMuted }}>
+                    No equipment found
+                  </Text>
+                </View>
+              ) : (
+                items.map((item) => {
+                  const selected = selectedItems.find(
+                    (i) => i.item === item._id,
+                  );
+                  const currentAvailable = getAvailableStock(item);
+                  return (
+                    <View key={item._id} style={styles.dialogItemRow}>
+                      <View style={{ flex: 1 }}>
+                        <List.Item
+                          title={item.name}
+                          description={`${item.category} • ${currentAvailable} ${item.unit || "pcs"} available`}
+                          left={() => (
+                            <Checkbox
+                              status={selected ? "checked" : "unchecked"}
+                              onPress={() => toggleItem(item)}
+                              color={COLORS.primary}
+                              disabled={currentAvailable === 0 && !selected}
+                            />
+                          )}
+                          onPress={() => {
+                            if (currentAvailable > 0 || selected)
+                              toggleItem(item);
+                          }}
+                        />
                       </View>
-                    )}
-                  </View>
-                );
-              })}
+                      {selected && (
+                        <View style={styles.quantityContainer}>
+                          <TouchableOpacity
+                            onPress={() => updateQuantity(item._id, -1)}
+                            style={styles.qtyBtn}
+                          >
+                            <Text style={styles.qtyBtnText}>-</Text>
+                          </TouchableOpacity>
+                          <Text style={styles.qtyValue}>
+                            {selected.quantity}
+                          </Text>
+                          <TouchableOpacity
+                            onPress={() => updateQuantity(item._id, 1)}
+                            style={styles.qtyBtn}
+                          >
+                            <Text style={styles.qtyBtnText}>+</Text>
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                    </View>
+                  );
+                })
+              )}
             </ScrollView>
           </Dialog.ScrollArea>
           <Dialog.Actions>

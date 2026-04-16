@@ -60,7 +60,9 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
     date: !selectedDate,
     name: !studentInfo.name.trim(),
     studentId: !studentInfo.studentId.trim(),
-    email: !studentInfo.email.trim(),
+    email:
+      !studentInfo.email.trim() ||
+      !studentInfo.email.toLowerCase().endsWith("@g.msuiit.edu.ph"),
     section: !studentInfo.section.trim(),
     yearLevel: !studentInfo.yearLevel.trim(),
     items: !noEquipment && selectedItems.length === 0,
@@ -421,7 +423,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
             activeOutlineColor={COLORS.primary}
           />
           <TextInput
-            label="Email Address"
+            label="Email Address (@g.msuiit.edu.ph)"
             value={studentInfo.email}
             onChangeText={(text) =>
               setStudentInfo({ ...studentInfo, email: text })
@@ -481,9 +483,19 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
               errors.email ||
               errors.section ||
               errors.yearLevel) && (
-              <Text style={styles.errorText}>
-                Please fill all student information fields
-              </Text>
+              <View>
+                {(errors.name ||
+                  errors.studentId ||
+                  errors.section ||
+                  errors.yearLevel) && (
+                  <Text style={styles.errorText}>
+                    Please fill all student information fields
+                  </Text>
+                )}
+                {errors.email && (
+                  <Text style={styles.errorText}>use your my.iit account</Text>
+                )}
+              </View>
             )}
         </View>
 

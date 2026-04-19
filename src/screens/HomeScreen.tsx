@@ -9,12 +9,19 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { COLORS, SPACING } from "../theme/colors";
-import { Calendar, Plus, ChevronRight, Bell, Beaker, ArrowRight, Info } from "lucide-react-native";
+import {
+  Calendar,
+  Plus,
+  ChevronRight,
+  Bell,
+  Beaker,
+  ArrowRight,
+  Info,
+  AlertCircle,
+} from "lucide-react-native";
 import Logo from "../../assets/ids_logo.svg";
 
-
 export default function HomeScreen({ navigation }: { navigation: any }) {
-
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="dark" />
@@ -22,10 +29,10 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
       <View style={styles.header}>
         <View style={styles.headerTitleContainer}>
           <View style={styles.logoWrapper}>
-            <Logo 
-              width={180} 
-              height={180} 
-              style={[styles.logoBackground, { opacity: 0.15 }]} 
+            <Logo
+              width={180}
+              height={180}
+              style={[styles.logoBackground, { opacity: 0.15 }]}
             />
           </View>
           <View style={styles.titleWrapper}>
@@ -45,14 +52,21 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           <View style={styles.heroContent}>
             <View style={styles.heroTextSection}>
               <Text style={styles.heroTitle}>New Reservation</Text>
-              <Text style={styles.heroSubtitle}>Book your laboratory slot & equipment in seconds</Text>
+              <Text style={styles.heroSubtitle}>
+                Book your laboratory slot & equipment in seconds
+              </Text>
               <View style={styles.heroBadge}>
                 <Text style={styles.heroBadgeText}>Get Started</Text>
                 <ArrowRight size={14} color={COLORS.primary} strokeWidth={3} />
               </View>
             </View>
             <View style={styles.heroIconWrapper}>
-              <Beaker size={80} color={COLORS.white} opacity={0.2} strokeWidth={1} />
+              <Beaker
+                size={80}
+                color={COLORS.white}
+                opacity={0.2}
+                strokeWidth={1}
+              />
             </View>
           </View>
         </TouchableOpacity>
@@ -61,6 +75,7 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           <Text style={styles.sectionTitle}>System Updates</Text>
         </View>
 
+        {/* First Update: Crucial */}
         <View style={styles.updateCard}>
           <View style={styles.updateIconCircle}>
             <Info size={20} color={COLORS.primary} />
@@ -68,8 +83,30 @@ export default function HomeScreen({ navigation }: { navigation: any }) {
           <View style={styles.updateContent}>
             <Text style={styles.updateTitle}>Crucial: Confirm your slot</Text>
             <Text style={styles.updateText}>
-              Check your Gmail after technician approval. You must click the link within 12 hours to secure your reservation!
+              Check your Gmail after technician approval. You must click the
+              link within 12 hours to secure your reservation!
             </Text>
+          </View>
+        </View>
+
+        {/* Second Update: Note */}
+        <View style={styles.updateCard}>
+          <View style={[styles.updateIconCircle, { backgroundColor: "#f0f0f0" }]}>
+            <Bell size={20} color={COLORS.textMuted} />
+          </View>
+          <View style={styles.updateContent}>
+            <Text style={styles.updateTitle}>
+              Note: Lab Technician Availability
+            </Text>
+            <Text style={styles.updateText}>
+              Lab Technicians are only available from 8:00 AM to 5:00 PM.
+            </Text>
+            <View style={styles.yellowNote}>
+              <Text style={styles.yellowNoteText}>
+                Notice: Please bring your own laboratory gown and wear your ID
+                at all times.
+              </Text>
+            </View>
           </View>
         </View>
       </View>
@@ -212,6 +249,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 5,
+    marginBottom: 16,
   },
   updateIconCircle: {
     width: 40,
@@ -235,5 +273,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textMuted,
     lineHeight: 18,
+  },
+  updateDivider: {
+    height: 1,
+    backgroundColor: "#f0f0f0",
+    marginVertical: 12,
+  },
+  yellowNote: {
+    backgroundColor: "#fef9c3",
+    padding: 10,
+    borderRadius: 10,
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  yellowNoteText: {
+    flex: 1,
+    fontSize: 12,
+    color: "#854d0e",
+    fontWeight: "500",
+    lineHeight: 16,
   },
 });

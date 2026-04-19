@@ -493,7 +493,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
                   </Text>
                 )}
                 {errors.email && (
-                  <Text style={styles.errorText}>use your my.iit account</Text>
+                  <Text style={styles.errorText}>Use your my.iit account</Text>
                 )}
               </View>
             )}

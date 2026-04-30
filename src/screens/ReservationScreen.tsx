@@ -45,6 +45,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
     email: "",
     section: "",
     yearLevel: "",
+    labSessionType: "Chemistry",
     purpose: "",
   });
   const [startTime, setStartTime] = useState("07:30");
@@ -398,6 +399,20 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
             <User size={20} color={COLORS.primary} />
             <Text style={styles.sectionTitle}>Student Information</Text>
           </View>
+          <View style={{flexDirection: "row", marginBottom: 16}}>
+            <TouchableOpacity 
+              style={{flex: 1, padding: 10, borderWidth: 1, borderColor: studentInfo.labSessionType === 'Chemistry' ? COLORS.primary : COLORS.border, borderRadius: 8, marginRight: 8, backgroundColor: studentInfo.labSessionType === 'Chemistry' ? COLORS.primary + '10' : 'transparent'}}
+              onPress={() => setStudentInfo({...studentInfo, labSessionType: 'Chemistry'})}
+            >
+              <Text style={{textAlign: 'center', color: studentInfo.labSessionType === 'Chemistry' ? COLORS.primary : COLORS.textMuted, fontWeight: 'bold'}}>Chemistry Lab</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={{flex: 1, padding: 10, borderWidth: 1, borderColor: studentInfo.labSessionType === 'Physics' ? COLORS.primary : COLORS.border, borderRadius: 8, backgroundColor: studentInfo.labSessionType === 'Physics' ? COLORS.primary + '10' : 'transparent'}}
+              onPress={() => setStudentInfo({...studentInfo, labSessionType: 'Physics'})}
+            >
+              <Text style={{textAlign: 'center', color: studentInfo.labSessionType === 'Physics' ? COLORS.primary : COLORS.textMuted, fontWeight: 'bold'}}>Physics Lab</Text>
+            </TouchableOpacity>
+          </View>
           <TextInput
             label="Full Name"
             value={studentInfo.name}
@@ -628,7 +643,7 @@ export default function ReservationScreen({ navigation }: { navigation: any }) {
                       <View style={{ flex: 1 }}>
                         <List.Item
                           title={item.name}
-                          description={`${item.category} • ${currentAvailable} ${item.unit || "pcs"} available`}
+                          description={`${item.category} • ${currentAvailable > 0 ? "Available" : "Not Available"}`}
                           left={() => (
                             <Checkbox
                               status={selected ? "checked" : "unchecked"}
